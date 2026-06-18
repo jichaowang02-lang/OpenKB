@@ -1495,8 +1495,8 @@ def lint(ctx, fix):
 
 
 @cli.command()
-@click.option("--open", "open_browser", is_flag=True, default=False,
-              help="Open the generated graph in your browser.")
+@click.option("--open/--no-open", "open_browser", default=True,
+              help="Open the graph in your browser after generating (default: on; --no-open for headless).")
 @click.pass_context
 @_with_kb_lock(exclusive=False)
 def visualize(ctx, open_browser):
@@ -1516,7 +1516,12 @@ def visualize(ctx, open_browser):
     click.echo(f"Graph written to {out}  ({len(graph['nodes'])} nodes, {len(graph['edges'])} edges)")
     if open_browser:
         import webbrowser
-        webbrowser.open(out.resolve().as_uri())   # resolve() so a relative --kb-dir still yields a valid file URI
+        try:
+            opened = webbrowser.open(out.resolve().as_uri())   # resolve() so a relative --kb-dir still yields a valid file URI
+        except Exception:
+            opened = False
+        if not opened:
+            click.echo("(couldn't launch a browser — open the file above manually, or use --no-open)")
 
 
 def print_list(kb_dir: Path) -> None:
