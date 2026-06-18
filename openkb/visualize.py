@@ -1,6 +1,8 @@
 """Render the wiki's [[wikilink]] graph as a self-contained interactive HTML page."""
 from __future__ import annotations
 
+import json
+from importlib import resources
 from pathlib import Path
 
 from openkb import frontmatter
@@ -49,3 +51,10 @@ def build_graph(wiki_dir: Path) -> dict:
 
     types = sorted({n["type"] for n in nodes.values()})
     return {"nodes": list(nodes.values()), "edges": edges, "types": types}
+
+
+def render_html(graph: dict) -> str:
+    """Inject the graph as JSON into the self-contained HTML template."""
+    template = resources.files("openkb").joinpath("templates/graph.html").read_text(encoding="utf-8")
+    data = json.dumps(graph, ensure_ascii=False).replace("</", "<\\/")  # avoid </script> breakout
+    return template.replace("__GRAPH_DATA__", data)

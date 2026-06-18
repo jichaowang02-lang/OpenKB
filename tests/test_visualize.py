@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from openkb.visualize import build_graph
+from openkb.visualize import build_graph, render_html
 
 
 def _wiki(tmp_path: Path) -> Path:
@@ -41,3 +41,14 @@ def test_build_graph_nodes_edges_types(tmp_path):
 
 def test_build_graph_empty_wiki(tmp_path):
     assert build_graph(_wiki(tmp_path)) == {"nodes": [], "edges": [], "types": []}
+
+
+def test_render_html_self_contained():
+    g = {"nodes":[{"id":"concepts/a","label":"a","type":"Concept","description":"x—y","sources":[],"out":0,"in":0}],
+         "edges":[], "types":["Concept"]}
+    html = render_html(g)
+    assert "<canvas" in html
+    assert '"concepts/a"' in html and '"Concept"' in html
+    assert "__GRAPH_DATA__" not in html
+    assert "x—y" in html
+    assert "http://" not in html and "https://" not in html
