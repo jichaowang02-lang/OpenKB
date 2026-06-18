@@ -14,7 +14,7 @@ def _wiki(tmp_path: Path) -> Path:
 def test_build_graph_nodes_edges_types(tmp_path):
     wiki = _wiki(tmp_path)
     (wiki / "summaries" / "paper.md").write_text(
-        '---\ntype: "Summary"\ndescription: "A paper."\n---\n\n'
+        '---\ntype: "Summary"\ndescription: "A paper."\nfull_text: "sources/paper.json"\n---\n\n'
         "Discusses [[concepts/attention]] and [[entities/anthropic]].\n", encoding="utf-8")
     (wiki / "concepts" / "attention.md").write_text(
         '---\ntype: "Concept"\ndescription: "Focus."\nsources: ["summaries/paper"]\n---\n\n'
@@ -37,6 +37,9 @@ def test_build_graph_nodes_edges_types(tmp_path):
     assert not any(e["source"] == e["target"] for e in g["edges"])
     assert by["concepts/attention"]["in"] == 1 and by["summaries/paper"]["out"] == 2
     assert g["types"] == ["Concept", "Organization", "Summary"]
+    # sources: concepts use the `sources` field; summaries fall back to `full_text` (the origin doc)
+    assert by["concepts/attention"]["sources"] == ["summaries/paper"]
+    assert by["summaries/paper"]["sources"] == ["sources/paper.json"]
 
 
 def test_build_graph_empty_wiki(tmp_path):

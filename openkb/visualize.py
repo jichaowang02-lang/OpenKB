@@ -37,6 +37,9 @@ def build_graph(wiki_dir: Path) -> dict:
             desc = desc.strip() if isinstance(desc, str) else ""
             srcs = fm.get("sources")
             srcs = [str(s) for s in srcs] if isinstance(srcs, list) else []
+            ft = fm.get("full_text")   # summaries record their origin document here, not in `sources`
+            if isinstance(ft, str) and ft.strip():
+                srcs.insert(0, ft.strip())
             nodes[nid] = {"id": nid, "label": p.stem, "type": t,
                           "description": desc, "sources": srcs, "out": 0, "in": 0}
 
