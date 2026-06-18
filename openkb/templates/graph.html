@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>openkb · knowledge graph</title>
+<style>
+:root{
+  --bg:#080b11;--ink:#eef2f7;--soft:#aeb8c7;--mut:#6f7c8f;
+  --line:rgba(255,255,255,.09);--glass:rgba(255,255,255,.04);
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;
+  overflow:hidden;
+}
+/* ---- aurora atmosphere ---- */
+.aurora{
+  position:fixed;inset:-10%;z-index:0;pointer-events:none;filter:blur(14px);
+  background:
+    radial-gradient(48vw 48vw at 12% 8%,rgba(45,212,191,.16),transparent 60%),
+    radial-gradient(42vw 42vw at 88% 22%,rgba(232,121,249,.13),transparent 60%),
+    radial-gradient(46vw 46vw at 70% 92%,rgba(56,189,248,.12),transparent 62%),
+    radial-gradient(40vw 40vw at 30% 78%,rgba(246,185,75,.09),transparent 60%);
+  animation:drift 26s ease-in-out infinite alternate;
+}
+@keyframes drift{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  50%{transform:translate3d(2%,-1.5%,0) scale(1.05)}
+  100%{transform:translate3d(-1.5%,2%,0) scale(1.02)}
+}
+.grain{
+  position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.045;
+  background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27160%27%20height%3D%27160%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.85%27%20numOctaves%3D%272%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url%28%23n%29%27%2F%3E%3C%2Fsvg%3E");
+}
+.vignette{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(120vw 120vh at 50% 50%,transparent 55%,rgba(0,0,0,.55) 100%);
+}
+#c{position:fixed;inset:0;z-index:2;display:block;cursor:grab}
+#c:active{cursor:grabbing}
+
+/* ---- masthead ---- */
+.brand{
+  position:fixed;left:16px;top:14px;z-index:4;pointer-events:none;
+  font:700 .92rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);text-shadow:0 0 18px rgba(56,189,248,.35);
+}
+.brand small{display:block;margin-top:5px;font:500 .62rem/1 var(--mono);letter-spacing:.18em;color:var(--mut)}
+
+/* ---- legend ---- */
+.legend{
+  position:fixed;left:16px;bottom:16px;z-index:4;
+  background:rgba(8,11,17,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border:1px solid var(--line);border-radius:12px;padding:11px 13px;
+  font:.72rem var(--mono);max-width:230px;
+  box-shadow:0 12px 40px rgba(0,0,0,.4);
+}
+.legend .lh{font:600 .6rem/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.legend .li{
+  display:flex;align-items:center;gap:9px;padding:4px 6px;margin:0 -6px;border-radius:7px;
+  cursor:pointer;user-select:none;transition:opacity .2s ease,background .15s ease;
+}
+.legend .li:hover{background:var(--glass)}
+.legend .li.off{opacity:.32}
+.legend .li.off .d{box-shadow:none}
+.legend .d{width:11px;height:11px;border-radius:50%;flex:none;transition:box-shadow .2s ease}
+.legend .ct{margin-left:auto;color:var(--mut);font-size:.66rem}
+
+/* ---- HUD (counts + search) ---- */
+.hud{position:fixed;right:16px;top:14px;z-index:4;text-align:right;font:.72rem var(--mono);color:var(--soft)}
+.hud .stat{display:inline-flex;gap:6px;align-items:baseline}
+.hud .stat b{color:var(--ink);font-weight:700;font-size:.92rem}
+.hud .stat .lab{color:var(--mut);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase}
+.hud .sep{color:var(--line);margin:0 8px}
+.hud .search-wrap{position:relative;margin-top:10px;display:inline-block}
+.hud input{
+  background:var(--glass);border:1px solid var(--line);color:var(--ink);
+  border-radius:9px;padding:7px 11px 7px 30px;width:200px;
+  font:.72rem var(--mono);outline:none;transition:border-color .2s ease,box-shadow .2s ease;
+}
+.hud input::placeholder{color:var(--mut)}
+.hud input:focus{border-color:rgba(56,189,248,.5);box-shadow:0 0 0 3px rgba(56,189,248,.12)}
+.hud .si{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:.8rem;pointer-events:none}
+
+/* ---- hint ---- */
+.hint{
+  position:fixed;right:16px;bottom:16px;z-index:4;
+  font:.64rem/1.6 var(--mono);color:var(--mut);text-align:right;pointer-events:none;
+}
+.hint kbd{
+  display:inline-block;background:var(--glass);border:1px solid var(--line);border-radius:5px;
+  padding:1px 6px;color:var(--soft);font-size:.6rem;
+}
+
+/* ---- glass inspector panel ---- */
+.panel{
+  position:fixed;top:0;right:0;z-index:6;width:360px;max-width:88vw;height:100%;
+  transform:translateX(102%);transition:transform .28s cubic-bezier(.2,.7,.2,1);
+  background:rgba(8,11,17,.86);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-left:1px solid var(--line);box-shadow:-30px 0 80px rgba(0,0,0,.55);
+  padding:24px 24px 40px;overflow:auto;
+}
+.panel.open{transform:none}
+.panel .x{
+  position:absolute;right:18px;top:18px;width:30px;height:30px;border-radius:8px;
+  border:1px solid var(--line);background:var(--glass);color:var(--soft);
+  cursor:pointer;font:1rem/1 var(--mono);display:flex;align-items:center;justify-content:center;
+  transition:background .15s ease,color .15s ease;
+}
+.panel .x:hover{background:rgba(255,255,255,.08);color:var(--ink)}
+.panel .chip{
+  display:inline-block;font:700 .66rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  padding:5px 11px;border-radius:20px;margin-bottom:14px;
+}
+.panel h2{margin:0 0 6px;font-size:1.32rem;font-weight:700;line-height:1.2;word-break:break-word}
+.panel .id{font:.66rem var(--mono);color:var(--mut);margin-bottom:18px;word-break:break-all}
+.panel .desc{color:var(--soft);font-size:.86rem;line-height:1.62;margin-bottom:6px}
+.panel h4{
+  margin:22px 0 9px;font:600 .62rem/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;
+  color:var(--mut);display:flex;align-items:center;gap:8px;
+}
+.panel h4 .n{
+  margin-left:auto;background:var(--glass);border:1px solid var(--line);border-radius:20px;
+  padding:1px 8px;color:var(--soft);letter-spacing:.04em;
+}
+.panel .lk{
+  display:block;padding:7px 10px;margin:3px 0;border-radius:8px;
+  font:.74rem var(--mono);color:var(--ink);text-decoration:none;
+  background:var(--glass);border:1px solid var(--line);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:background .15s ease,border-color .15s ease,transform .12s ease;cursor:pointer;
+}
+.panel .lk:hover{background:rgba(255,255,255,.08);transform:translateX(2px)}
+.panel .src{display:block;padding:5px 0;font:.74rem var(--mono);color:var(--soft);word-break:break-all}
+.panel .empty{color:var(--mut);font:.74rem var(--mono);padding:4px 0}
+.panel::-webkit-scrollbar{width:8px}
+.panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px}
+</style>
+</head>
+<body>
+<div class="aurora"></div>
+<div class="grain"></div>
+<div class="vignette"></div>
+<canvas id="c"></canvas>
+
+<div class="brand">openkb<small>knowledge graph</small></div>
+
+<div class="hud">
+  <span class="stat"><b id="ncount">0</b><span class="lab">nodes</span></span>
+  <span class="sep">·</span>
+  <span class="stat"><b id="ecount">0</b><span class="lab">edges</span></span>
+  <div class="search-wrap"><span class="si">⌕</span><input id="search" placeholder="search a node…" autocomplete="off" spellcheck="false"></div>
+</div>
+
+<div class="legend" id="legend"></div>
+
+<div class="hint">
+  <kbd>scroll</kbd> zoom &nbsp; <kbd>drag bg</kbd> pan<br>
+  <kbd>drag node</kbd> pin &nbsp; <kbd>click</kbd> inspect
+</div>
+
+<div class="panel" id="panel"></div>
+
+<script>
+/* ===================== data hook ===================== */
+const GRAPH = __GRAPH_DATA__;            // replaced by render_html → {nodes,edges,types}
+
+const TYPE_COLORS = {                     // neon RGB per type; fallback for unknown types
+  Summary:"56,189,248", Concept:"45,212,191", Organization:"232,121,249",
+  Person:"246,185,75", Product:"123,220,143", Place:"244,114,182",
+  Work:"168,160,255", Event:"94,234,212", Entity:"148,163,184"
+};
+const colorOf = t => TYPE_COLORS[t] || "148,163,184";
+
+/* ===================== canvas + state ===================== */
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const panel = document.getElementById("panel");
+const legend = document.getElementById("legend");
+const search = document.getElementById("search");
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+const W = () => canvas.clientWidth;
+const H = () => canvas.clientHeight;
+
+// build working nodes/edges from GRAPH (object-form edges: e.source/e.target)
+const nodes = GRAPH.nodes.map(n => ({
+  ...n, x:0, y:0, vx:0, vy:0,
+  r: 8 + Math.min(10, (n.in || 0) + (n.out || 0)),   // radius scales with degree
+  alpha: 1                                             // per-node fade (legend toggle)
+}));
+const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+const edges = GRAPH.edges.filter(e => byId[e.source] && byId[e.target]);
+const adj = {}; nodes.forEach(n => adj[n.id] = []);
+edges.forEach(e => { adj[e.source].push(e.target); adj[e.target].push(e.source); });
+
+// the few highest-degree hubs get an idle breathing glow
+const hubIds = new Set(
+  [...nodes].sort((a,b) => ((b.in+b.out)-(a.in+a.out))).slice(0, Math.min(3, nodes.length)).map(n => n.id)
+);
+
+const hiddenTypes = new Set();           // legend filter
+const typeVisible = t => !hiddenTypes.has(t);
+const visible = n => n.alpha > 0.02;      // for physics/picking (fully-faded skipped)
+
+let hover = null, drag = null, selected = null;
+let scale = 1, panX = 0, panY = 0;
+let panning = false, panStartX = 0, panStartY = 0, panOrigX = 0, panOrigY = 0;
+let didDrag = false;
+
+document.getElementById("ncount").textContent = nodes.length;
+document.getElementById("ecount").textContent = edges.length;
+
+/* ===================== sizing ===================== */
+function size(){
+  canvas.width = W() * DPR;
+  canvas.height = H() * DPR;
+}
+function seed(){
+  const cx = W()/2, cy = H()/2;
+  nodes.forEach((n,i) => {
+    const a = i / Math.max(1, nodes.length) * 6.28318;
+    const rad = 150 + Math.random()*60;
+    n.x = cx + Math.cos(a)*rad + (Math.random()-.5)*40;
+    n.y = cy + Math.sin(a)*(rad*0.8) + (Math.random()-.5)*40;
+    n.vx = 0; n.vy = 0;
+  });
+}
+
+/* ===================== physics (adapted from okf-spec.html step()) ===================== */
+function step(){
+  const cx = W()/2, cy = H()/2;
+  for(let i=0;i<nodes.length;i++){
+    const a = nodes[i];
+    if(!visible(a)) continue;
+    for(let j=i+1;j<nodes.length;j++){
+      const b = nodes[j];
+      if(!visible(b)) continue;
+      let dx = a.x-b.x, dy = a.y-b.y, d = Math.hypot(dx,dy) || 1;
+      const f = 2600/(d*d);
+      a.vx += dx/d*f; a.vy += dy/d*f;
+      b.vx -= dx/d*f; b.vy -= dy/d*f;
+    }
+    a.vx += (cx-a.x)*0.0016; a.vy += (cy-a.y)*0.0016;
+  }
+  edges.forEach(e => {
+    const a = byId[e.source], b = byId[e.target];
+    if(!visible(a) || !visible(b)) return;
+    let dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy) || 1, f = (d-118)*0.012;
+    a.vx += dx/d*f; a.vy += dy/d*f;
+    b.vx -= dx/d*f; b.vy -= dy/d*f;
+  });
+  nodes.forEach(n => {
+    // smoothly approach the legend-toggle target opacity
+    const target = typeVisible(n.type) ? 1 : 0;
+    n.alpha += (target - n.alpha) * 0.12;
+    if(n === drag){ n.vx = n.vy = 0; return; }   // pinned: position set by drag handler
+    n.vx *= 0.9; n.vy *= 0.9;
+    n.x += n.vx; n.y += n.vy;
+  });
+}
+
+/* ===================== zoom / pan transform ===================== */
+function applyView(){ ctx.setTransform(DPR*scale, 0, 0, DPR*scale, DPR*panX, DPR*panY); }
+function toWorld(px,py){ return { x:(px-panX)/scale, y:(py-panY)/scale }; }
+function centerOn(n){ panX = W()/2 - n.x*scale; panY = H()/2 - n.y*scale; }
+
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * 0.0015);
+  const ns = Math.max(0.25, Math.min(4, scale*f));
+  const k = ns/scale;
+  const mx = e.offsetX, my = e.offsetY;
+  panX = mx - (mx-panX)*k; panY = my - (my-panY)*k;
+  scale = ns;
+}, {passive:false});
+
+/* ===================== picking ===================== */
+function pick(wx,wy){
+  for(let i=nodes.length-1;i>=0;i--){
+    const n = nodes[i];
+    if(!visible(n)) continue;
+    if(Math.hypot(n.x-wx, n.y-wy) < n.r + 6) return n;
+  }
+  return null;
+}
+
+/* ===================== rendering ===================== */
+function drawEdge(e, t){
+  const a = byId[e.source], b = byId[e.target];
+  const al = Math.min(a.alpha, b.alpha);
+  if(al < 0.02) return;
+  const hot = hover && (e.source===hover || e.target===hover);
+  const dim = hover && !hot;
+  ctx.globalAlpha = al;
+  ctx.strokeStyle = hot ? "rgba(45,212,191,.85)" : (dim ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.13)");
+  ctx.lineWidth = (hot ? 2 : 1) / scale;
+  ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+  // arrowhead at b, backed off by b's radius
+  const ang = Math.atan2(b.y-a.y, b.x-a.x);
+  const off = b.r + 4;
+  const hx = b.x - Math.cos(ang)*off, hy = b.y - Math.sin(ang)*off;
+  const ah = 8/Math.max(.6,scale);
+  ctx.fillStyle = hot ? "rgba(45,212,191,.9)" : (dim ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.22)");
+  ctx.beginPath();
+  ctx.moveTo(hx, hy);
+  ctx.lineTo(hx - Math.cos(ang-.4)*ah, hy - Math.sin(ang-.4)*ah);
+  ctx.lineTo(hx - Math.cos(ang+.4)*ah, hy - Math.sin(ang+.4)*ah);
+  ctx.fill();
+  // animated flow particle along highlighted edges
+  if(hot){
+    const k = (t*0.0006) % 1;
+    const fx = a.x + (b.x-a.x)*k, fy = a.y + (b.y-a.y)*k;
+    ctx.shadowColor = "rgba(45,212,191,.9)"; ctx.shadowBlur = 8;
+    ctx.fillStyle = "rgba(170,255,240,.98)";
+    ctx.beginPath(); ctx.arc(fx, fy, 2.6/Math.max(.6,scale), 0, 6.2832); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawNode(n, t){
+  if(n.alpha < 0.02) return;
+  const col = colorOf(n.type);
+  const near = hover ? (n.id===hover || adj[hover].includes(n.id)) : true;
+  const faded = hover && !near;
+  // idle breathing for hubs (when nothing is hovered)
+  const breathe = (!hover && hubIds.has(n.id)) ? (1 + 0.10*Math.sin(t*0.0024)) : 1;
+  const pulse = (n.id===hover) ? (1.32 + 0.10*Math.sin(t*0.006)) : 1;
+  const r = n.r * pulse * breathe;
+  ctx.globalAlpha = n.alpha;
+  // selected ring
+  if(n.id === selected){
+    ctx.beginPath(); ctx.arc(n.x, n.y, r+6, 0, 6.2832);
+    ctx.strokeStyle = `rgba(${col},.85)`; ctx.lineWidth = 2/scale; ctx.stroke();
+  }
+  // hover halo
+  if(n.id === hover){
+    ctx.beginPath(); ctx.arc(n.x, n.y, r+11, 0, 6.2832);
+    ctx.fillStyle = `rgba(${col},.16)`; ctx.fill();
+  }
+  // disc + glow
+  ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 6.2832);
+  ctx.fillStyle = `rgba(${col},${faded ? .25 : 1})`;
+  ctx.shadowColor = `rgba(${col},.85)`;
+  ctx.shadowBlur = (faded ? 0 : (n.id===hover ? 22 : 14)) / Math.max(.6, scale);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // bright inner core
+  if(!faded){
+    ctx.beginPath(); ctx.arc(n.x-r*0.28, n.y-r*0.28, r*0.34, 0, 6.2832);
+    ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill();
+  }
+  // label
+  ctx.fillStyle = faded ? "rgba(170,184,199,.3)" : "rgba(238,242,247,.92)";
+  ctx.font = `600 ${11/Math.max(.7,scale)}px ui-monospace,monospace`;
+  ctx.textAlign = "center";
+  ctx.fillText(n.label, n.x, n.y + r + 13/Math.max(.7,scale));
+  ctx.globalAlpha = 1;
+}
+
+function frame(t){
+  step();
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,W(),H());
+  applyView();
+  edges.forEach(e => drawEdge(e, t));
+  nodes.forEach(n => drawNode(n, t));
+  requestAnimationFrame(frame);
+}
+
+/* ===================== hover / drag / pan ===================== */
+canvas.addEventListener("mousemove", e => {
+  const w = toWorld(e.offsetX, e.offsetY);
+  if(drag){
+    drag.x = w.x; drag.y = w.y; drag.vx = drag.vy = 0; didDrag = true; return;
+  }
+  if(panning){
+    panX = panOrigX + (e.offsetX - panStartX);
+    panY = panOrigY + (e.offsetY - panStartY);
+    didDrag = true; return;
+  }
+  const n = pick(w.x, w.y);
+  hover = n ? n.id : null;
+  canvas.style.cursor = n ? "grab" : "grab";
+});
+canvas.addEventListener("mousedown", e => {
+  const w = toWorld(e.offsetX, e.offsetY);
+  const n = pick(w.x, w.y);
+  didDrag = false;
+  if(n){ drag = n; hover = n.id; canvas.style.cursor = "grabbing"; }
+  else { panning = true; panStartX = e.offsetX; panStartY = e.offsetY; panOrigX = panX; panOrigY = panY; }
+});
+window.addEventListener("mouseup", e => {
+  if(drag && !didDrag){ openPanel(drag); }     // click (no drag) on a node → inspect
+  drag = null; panning = false;
+  canvas.style.cursor = "grab";
+});
+canvas.addEventListener("mouseleave", () => { if(!drag && !panning) hover = null; });
+
+/* ===================== inspector panel ===================== */
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+function openPanel(n){
+  selected = n.id;
+  const col = colorOf(n.type);
+  const outL = edges.filter(e => e.source===n.id).map(e => e.target);
+  const inL  = edges.filter(e => e.target===n.id).map(e => e.source);
+  const linkRows = ids => ids.length
+    ? ids.map(id => `<span class="lk" data-n="${esc(id)}">${esc(byId[id] ? byId[id].label : id)}</span>`).join("")
+    : `<div class="empty">none</div>`;
+  const srcRows = (n.sources && n.sources.length)
+    ? n.sources.map(s => `<span class="src">${esc(s)}</span>`).join("")
+    : `<div class="empty">none</div>`;
+  panel.innerHTML =
+    `<button class="x" title="close">×</button>` +
+    `<div class="chip" style="background:rgba(${col},.18);color:rgb(${col})">${esc(n.type)}</div>` +
+    `<h2>${esc(n.label)}</h2>` +
+    `<div class="id">${esc(n.id)}</div>` +
+    `<div class="desc">${esc(n.description) || '<span class="empty">No description.</span>'}</div>` +
+    `<h4>sources<span class="n">${(n.sources||[]).length}</span></h4>${srcRows}` +
+    `<h4>→ links to<span class="n">${outL.length}</span></h4>${linkRows(outL)}` +
+    `<h4>← linked from<span class="n">${inL.length}</span></h4>${linkRows(inL)}`;
+  panel.classList.add("open");
+  panel.querySelector(".x").onclick = closePanel;
+  panel.querySelectorAll("[data-n]").forEach(a => a.onclick = () => {
+    const m = byId[a.dataset.n];
+    if(m){ hover = m.id; centerOn(m); openPanel(m); }
+  });
+}
+function closePanel(){ panel.classList.remove("open"); selected = null; }
+
+/* ===================== legend (type filter) ===================== */
+const typeCounts = {};
+nodes.forEach(n => { typeCounts[n.type] = (typeCounts[n.type]||0) + 1; });
+legend.innerHTML = `<div class="lh">type — click to filter</div>`;
+(GRAPH.types && GRAPH.types.length ? GRAPH.types : Object.keys(typeCounts).sort()).forEach(t => {
+  const row = document.createElement("div");
+  row.className = "li";
+  row.innerHTML =
+    `<span class="d" style="background:rgb(${colorOf(t)});box-shadow:0 0 10px rgba(${colorOf(t)},.8)"></span>` +
+    `<span class="nm">${esc(t)}</span><span class="ct">${typeCounts[t]||0}</span>`;
+  row.onclick = () => {
+    row.classList.toggle("off");
+    if(hiddenTypes.has(t)) hiddenTypes.delete(t); else hiddenTypes.add(t);
+  };
+  legend.appendChild(row);
+});
+
+/* ===================== search ===================== */
+search.addEventListener("input", e => {
+  const q = e.target.value.toLowerCase().trim();
+  if(!q){ hover = null; return; }
+  const m = nodes.find(n => n.label.toLowerCase().includes(q))
+         || nodes.find(n => n.id.toLowerCase().includes(q));
+  if(m){ hover = m.id; centerOn(m); }
+});
+search.addEventListener("keydown", e => {
+  if(e.key === "Enter"){
+    const m = byId[hover];
+    if(m) openPanel(m);
+  }
+});
+
+/* ===================== boot ===================== */
+window.addEventListener("resize", size);
+size(); seed();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
