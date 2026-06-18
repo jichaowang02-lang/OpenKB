@@ -214,6 +214,7 @@ let hover = null, drag = null, selected = null;
 let scale = 1, panX = 0, panY = 0;
 let panning = false, panStartX = 0, panStartY = 0, panOrigX = 0, panOrigY = 0;
 let didDrag = false;
+let alpha = 1;                   // simulated-annealing "temperature"; cools to 0 so motion stops
 
 document.getElementById("ncount").textContent = nodes.length;
 document.getElementById("ecount").textContent = edges.length;
@@ -235,6 +236,7 @@ function seed(){
 }
 
 /* ===================== physics (adapted from okf-spec.html step()) ===================== */
+const VMAX = 9;   // per-frame speed cap → no violent swings, even on a dense hub
 function step(){
   const cx = W()/2, cy = H()/2;
   for(let i=0;i<nodes.length;i++){
@@ -244,16 +246,20 @@ function step(){
       const b = nodes[j];
       if(!visible(b)) continue;
       let dx = a.x-b.x, dy = a.y-b.y, d = Math.hypot(dx,dy) || 1;
-      const f = 2600/(d*d);
+      const dd = Math.max(d, 18);                  // floor distance so near-coincident nodes don't explode
+      const f = 2600/(dd*dd) * alpha;
       a.vx += dx/d*f; a.vy += dy/d*f;
       b.vx -= dx/d*f; b.vy -= dy/d*f;
     }
-    a.vx += (cx-a.x)*0.0016; a.vy += (cy-a.y)*0.0016;
+    a.vx += (cx-a.x)*0.0016*alpha; a.vy += (cy-a.y)*0.0016*alpha;
   }
   edges.forEach(e => {
     const a = byId[e.source], b = byId[e.target];
     if(!visible(a) || !visible(b)) return;
-    let dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy) || 1, f = (d-118)*0.012;
+    let dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy) || 1;
+    // normalize the pull by degree: a hub with N springs shouldn't feel N× the force
+    const s = 1 / Math.min(adj[e.source].length || 1, adj[e.target].length || 1);
+    const f = (d-118)*0.012 * s * alpha;
     a.vx += dx/d*f; a.vy += dy/d*f;
     b.vx -= dx/d*f; b.vy -= dy/d*f;
   });
@@ -262,9 +268,12 @@ function step(){
     const target = typeVisible(n.type) ? 1 : 0;
     n.alpha += (target - n.alpha) * 0.12;
     if(n === drag){ n.vx = n.vy = 0; return; }   // pinned: position set by drag handler
-    n.vx *= 0.9; n.vy *= 0.9;
+    n.vx *= 0.84; n.vy *= 0.84;                   // stronger damping dissipates energy fast
+    if(n.vx > VMAX) n.vx = VMAX; else if(n.vx < -VMAX) n.vx = -VMAX;
+    if(n.vy > VMAX) n.vy = VMAX; else if(n.vy < -VMAX) n.vy = -VMAX;
     n.x += n.vx; n.y += n.vy;
   });
+  alpha += (0 - alpha) * 0.02;                    // anneal: forces fade → the layout settles and stops
 }
 
 /* ===================== zoom / pan transform ===================== */
@@ -372,7 +381,7 @@ function drawNode(n, t){
 }
 
 function frame(t){
-  step();
+  if(alpha > 0.005) step();   // once cooled, stop integrating — the graph holds still
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.clearRect(0,0,W(),H());
   applyView();
@@ -385,7 +394,9 @@ function frame(t){
 canvas.addEventListener("mousemove", e => {
   const w = toWorld(e.offsetX, e.offsetY);
   if(drag){
-    drag.x = w.x; drag.y = w.y; drag.vx = drag.vy = 0; didDrag = true; return;
+    drag.x = w.x; drag.y = w.y; drag.vx = drag.vy = 0; didDrag = true;
+    alpha = Math.max(alpha, 0.5);   // reheat so neighbors re-settle around the dragged node
+    return;
   }
   if(panning){
     panX = panOrigX + (e.offsetX - panStartX);
@@ -455,6 +466,7 @@ legend.innerHTML = `<div class="lh">type — click to filter</div>`;
   row.onclick = () => {
     row.classList.toggle("off");
     if(hiddenTypes.has(t)) hiddenTypes.delete(t); else hiddenTypes.add(t);
+    alpha = Math.max(alpha, 0.4);   // reheat so the remaining nodes re-pack into the freed space
   };
   legend.appendChild(row);
 });
