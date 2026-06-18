@@ -1516,7 +1516,7 @@ def visualize(ctx, open_browser):
     click.echo(f"Graph written to {out}  ({len(graph['nodes'])} nodes, {len(graph['edges'])} edges)")
     if open_browser:
         import webbrowser
-        webbrowser.open(out.as_uri())
+        webbrowser.open(out.resolve().as_uri())   # resolve() so a relative --kb-dir still yields a valid file URI
 
 
 def print_list(kb_dir: Path) -> None:
