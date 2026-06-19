@@ -22,7 +22,8 @@ html,body{
   background:
     radial-gradient(52vw 52vw at 15% 10%,rgba(56,189,248,.07),transparent 62%),
     radial-gradient(46vw 46vw at 85% 24%,rgba(129,140,248,.06),transparent 62%),
-    radial-gradient(48vw 48vw at 72% 90%,rgba(45,212,191,.05),transparent 64%);
+    radial-gradient(48vw 48vw at 72% 90%,rgba(45,212,191,.05),transparent 64%),
+    radial-gradient(44vw 44vw at 24% 82%,rgba(118,138,200,.045),transparent 62%);
   animation:drift 26s ease-in-out infinite alternate;
 }
 @keyframes drift{
@@ -189,7 +190,7 @@ const H = () => canvas.clientHeight;
 const nodes = GRAPH.nodes.map(n => ({
   ...n, x:0, y:0, z:0, vx:0, vy:0, vz:0,
   r: 3.5 + Math.min(7, ((n.in || 0) + (n.out || 0)) * 0.42),   // small crisp nodes, scaled by degree
-  col: colorOf(n.type),                               // cached neon color → no per-frame lookup
+  col: colorOf(n.type),                               // cached color → no per-frame lookup
   alpha: 1,                                            // per-node fade (legend toggle)
   sx:0, sy:0, rz:0, pp:1, hl:1, pinned:false           // projection cache + smoothed highlight + pinned (drag to pull out)
 }));
@@ -343,13 +344,14 @@ function drawEdge(e, t){
   const ehl = Math.max(a.hl, b.hl);                               // edge eases with its endpoints (smooth dim)
   ctx.globalAlpha = al * fog * (hot ? 1 : (0.13 + 0.6*ehl));
   ctx.strokeStyle = hot ? "rgba(45,212,191,.9)" : `rgba(255,255,255,${0.04 + 0.05*ehl})`;
-  ctx.lineWidth = hot ? 1.5 : 0.7;
+  ctx.lineWidth = hot ? 1.5 : 0.9;
   ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
-  // arrowhead at b, backed off by b's projected radius
+  // arrowhead at b, backed off by b's projected radius; sized to the node so it never engulfs a small dot
   const ang = Math.atan2(by-ay, bx-ax);
-  const off = b.r*b.pp*scale + 4;
+  const br = b.r*b.pp*scale;
+  const off = br + 3;
   const hx = bx - Math.cos(ang)*off, hy = by - Math.sin(ang)*off;
-  const ah = 7;
+  const ah = Math.max(3.5, Math.min(7, br*0.95));
   ctx.fillStyle = hot ? "rgba(45,212,191,.9)" : `rgba(255,255,255,${0.08 + 0.12*ehl})`;
   ctx.beginPath();
   ctx.moveTo(hx, hy);
@@ -401,8 +403,7 @@ function drawNode(n, t){
   ctx.shadowBlur = (n.id===hover ? 9 : 0) * fog * hl;   // flat crisp discs at rest; a touch of glow only on hover
   ctx.fill();
   ctx.shadowBlur = 0;
-  // bright inner core
-  // clean flat discs — no glossy core highlight
+  // (flat discs — no glossy core highlight)
   // label — declutter: hubs at rest; hovered node + neighbors; selection; zoomed in; near depth only
   const showLabel = (scale > 1.4) || (n.id === selected) || (hover ? hl > 0.55 : labelIds.has(n.id));
   if(showLabel && fog > 0.55){

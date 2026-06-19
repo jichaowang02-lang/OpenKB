@@ -15,7 +15,7 @@ _DIR_TYPE = {"summaries": "Summary", "concepts": "Concept", "entities": "Entity"
 
 
 def _type_for_dir(sub: str) -> str:
-    return _DIR_TYPE.get(sub) or sub.rstrip("s").capitalize() or sub
+    return _DIR_TYPE.get(sub) or (sub[:-1] if sub.endswith("s") else sub).capitalize() or sub
 
 
 def build_graph(wiki_dir: Path) -> dict:
