@@ -20,10 +20,9 @@ html,body{
 .aurora{
   position:fixed;inset:-10%;z-index:0;pointer-events:none;filter:blur(14px);
   background:
-    radial-gradient(48vw 48vw at 12% 8%,rgba(45,212,191,.16),transparent 60%),
-    radial-gradient(42vw 42vw at 88% 22%,rgba(232,121,249,.13),transparent 60%),
-    radial-gradient(46vw 46vw at 70% 92%,rgba(56,189,248,.12),transparent 62%),
-    radial-gradient(40vw 40vw at 30% 78%,rgba(246,185,75,.09),transparent 60%);
+    radial-gradient(52vw 52vw at 15% 10%,rgba(56,189,248,.07),transparent 62%),
+    radial-gradient(46vw 46vw at 85% 24%,rgba(129,140,248,.06),transparent 62%),
+    radial-gradient(48vw 48vw at 72% 90%,rgba(45,212,191,.05),transparent 64%);
   animation:drift 26s ease-in-out infinite alternate;
 }
 @keyframes drift{
@@ -168,10 +167,10 @@ html,body{
 /* ===================== data hook ===================== */
 const GRAPH = __GRAPH_DATA__;            // replaced by render_html → {nodes,edges,types}
 
-const TYPE_COLORS = {                     // neon RGB per type; fallback for unknown types
-  Summary:"56,189,248", Concept:"45,212,191", Organization:"232,121,249",
-  Person:"246,185,75", Product:"123,220,143", Place:"244,114,182",
-  Work:"168,160,255", Event:"94,234,212", Entity:"148,163,184"
+const TYPE_COLORS = {                     // clean modern palette — crisp, not neon, not muddy
+  Concept:"45,212,191", Product:"74,222,128", Summary:"56,189,248",
+  Work:"129,140,248", Organization:"192,132,252", Person:"250,204,21",
+  Place:"244,114,182", Event:"251,191,36", Entity:"148,163,184"
 };
 const colorOf = t => TYPE_COLORS[t] || "148,163,184";
 const TAU = Math.PI * 2;                  // full circle for ctx.arc
@@ -189,7 +188,7 @@ const H = () => canvas.clientHeight;
 // build working nodes/edges from GRAPH (object-form edges: e.source/e.target)
 const nodes = GRAPH.nodes.map(n => ({
   ...n, x:0, y:0, z:0, vx:0, vy:0, vz:0,
-  r: 8 + Math.min(10, (n.in || 0) + (n.out || 0)),   // radius scales with degree
+  r: 3.5 + Math.min(7, ((n.in || 0) + (n.out || 0)) * 0.42),   // small crisp nodes, scaled by degree
   col: colorOf(n.type),                               // cached neon color → no per-frame lookup
   alpha: 1,                                            // per-node fade (legend toggle)
   sx:0, sy:0, rz:0, pp:1, hl:1, pinned:false           // projection cache + smoothed highlight + pinned (drag to pull out)
@@ -342,9 +341,9 @@ function drawEdge(e, t){
   const ax=a.sx, ay=a.sy, bx=b.sx, by=b.sy;
   const fog = Math.max(0.2, Math.min(1, 1 - (a.rz+b.rz)/1300));   // far edges recede
   const ehl = Math.max(a.hl, b.hl);                               // edge eases with its endpoints (smooth dim)
-  ctx.globalAlpha = al * fog * (hot ? 1 : (0.18 + 0.82*ehl));
-  ctx.strokeStyle = hot ? "rgba(45,212,191,.85)" : `rgba(255,255,255,${0.06 + 0.07*ehl})`;
-  ctx.lineWidth = hot ? 2 : 1;
+  ctx.globalAlpha = al * fog * (hot ? 1 : (0.13 + 0.6*ehl));
+  ctx.strokeStyle = hot ? "rgba(45,212,191,.9)" : `rgba(255,255,255,${0.04 + 0.05*ehl})`;
+  ctx.lineWidth = hot ? 1.5 : 0.7;
   ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
   // arrowhead at b, backed off by b's projected radius
   const ang = Math.atan2(by-ay, bx-ax);
@@ -378,7 +377,7 @@ function drawNode(n, t){
   const r = Math.max(2, n.r * pulse * breathe * n.pp * scale);   // perspective: near = larger
   const fog = Math.max(0.32, Math.min(1, 1 - n.rz/640));         // depth cue: far nodes recede
   const x = n.sx, y = n.sy;
-  ctx.globalAlpha = n.alpha * fog * (0.34 + 0.66*hl);            // dim non-neighbors gently, never to black
+  ctx.globalAlpha = n.alpha * (0.62 + 0.38*fog) * (0.45 + 0.55*hl);   // mostly solid → no muddy overlap, fog only hints depth
   // selected ring
   if(n.id === selected){
     ctx.beginPath(); ctx.arc(x, y, r+6, 0, TAU);
@@ -398,15 +397,12 @@ function drawNode(n, t){
   // disc + glow (glow eases with highlight so hovering doesn't flash the whole scene)
   ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
   ctx.fillStyle = `rgba(${col},${0.5 + 0.5*hl})`;
-  ctx.shadowColor = `rgba(${col},.8)`;
-  ctx.shadowBlur = (n.id===hover ? 17 : 11) * fog * hl;
+  ctx.shadowColor = `rgba(${col},.7)`;
+  ctx.shadowBlur = (n.id===hover ? 9 : 0) * fog * hl;   // flat crisp discs at rest; a touch of glow only on hover
   ctx.fill();
   ctx.shadowBlur = 0;
   // bright inner core
-  if(hl > 0.35){
-    ctx.beginPath(); ctx.arc(x-r*0.28, y-r*0.28, r*0.34, 0, TAU);
-    ctx.fillStyle = `rgba(255,255,255,${0.5*hl})`; ctx.fill();
-  }
+  // clean flat discs — no glossy core highlight
   // label — declutter: hubs at rest; hovered node + neighbors; selection; zoomed in; near depth only
   const showLabel = (scale > 1.4) || (n.id === selected) || (hover ? hl > 0.55 : labelIds.has(n.id));
   if(showLabel && fog > 0.55){
